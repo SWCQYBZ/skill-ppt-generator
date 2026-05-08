@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生成 PPT - 智能PPT生成工具</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="input-container">
+        <h1>生成您的智能 PPT</h1>
+
+        <div id="user-info" style="text-align:right;font-size:14px;color:#666;margin-bottom:1rem;"></div>
+
+        <form id="ppt-form">
+            <label for="topic">PPT 主题：</label>
+            <input type="text" id="topic" name="topic" placeholder="例如：2026年人工智能发展趋势" required>
+
+            <label for="document">上传文档（可选，支持 PDF/Excel/CSV/Word）：</label>
+            <input type="file" id="document" name="document" accept=".pdf,.docx,.xlsx,.csv">
+
+            <label for="images">上传图片（可选，可多选）：</label>
+            <input type="file" id="images" name="images" accept="image/*" multiple>
+
+            <button type="submit" id="submit-btn">开始生成</button>
+        </form>
+
+        <p id="form-error" class="error-msg" style="display:none;color:red;"></p>
+
+        <p style="text-align:center;margin-top:1rem;">
+            <a href="#" id="logout-link" style="color:#999;font-size:14px;">退出登录</a>
+        </p>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:5000';
+
+        // 检查登录状态
+        const email = localStorage.getItem('email');
+        const token = localStorage.getItem('token');
+        if (!token) {
+            window.location.href = 'login.html';
+        }
+        document.getElementById('user-info').textContent = '当前用户：' + email;
+
+        // ── 退出 ──
+        document.getElementById('logout-link').addEventListener('click', function(e) {
+            e.preventDefault();
+            localStorage.clear();
+            window.location.href = 'login.html';
+        });
+
+        // ── 提交生成 ──
+        document.getElementById('ppt-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const errEl = document.getElementById('form-error');
+            errEl.style.display = 'none';
+
+            const topic = document.getElementById('topic').value.trim();
+            const docFile = document.getElementById('document').files[0];
+            const imgFiles = document.getElementById('images').files;
+
+            if (!topic && !docFile) {
+                errEl.textContent = '请填写 PPT 主题或上传文档';
+                errEl.style.display = 'block';
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('email', email);
+            formData.append('topic', topic);
+            if (docFile) formData.append('document', docFile);
+            for (let i = 0; i < imgFiles.length; i++) {
+                formData.append('images', imgFiles[i]);
+            }
+
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = '提交中...';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/ppt/generate`, {
+                    method: 'POST',
+                    body: formData,
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.textContent = data.error;
+                    errEl.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = '开始生成';
+                    return;
+                }
+                // 跳转到进度页
+                window.location.href = `progress.html?task_id=${data.task_id}`;
+            } catch (err) {
+                errEl.textContent = '网络错误，请检查后端服务是否启动';
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = '开始生成';
+            }
+        });
+    </script>
+</body>
+</html>

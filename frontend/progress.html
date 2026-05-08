@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生成进度 - 智能PPT生成工具</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="progress-container">
+        <h1>正在生成您的 PPT</h1>
+
+        <!-- 进度条 -->
+        <div class="progress-bar">
+            <div class="progress" id="progress-fill" style="width:0%;"></div>
+        </div>
+        <p id="progress-text" style="color:#666;">0%</p>
+
+        <!-- 当前步骤 -->
+        <p id="current-step" style="font-weight:bold;margin:1rem 0;"></p>
+
+        <!-- 日志输出 -->
+        <div id="log-box" style="
+            background:#1a1a2e;
+            color:#00ff88;
+            font-family:monospace;
+            font-size:13px;
+            padding:1rem;
+            border-radius:6px;
+            max-height:300px;
+            overflow-y:auto;
+            text-align:left;
+            margin-top:1rem;
+        "></div>
+
+        <p id="error-msg" style="color:red;display:none;margin-top:1rem;"></p>
+
+        <p style="margin-top:1rem;">
+            <a href="index.html" id="back-link" style="display:none;color:#0078d7;">返回重新生成</a>
+        </p>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:5000';
+
+        // 获取 task_id
+        const params = new URLSearchParams(window.location.search);
+        const taskId = params.get('task_id');
+        if (!taskId) {
+            document.body.innerHTML = '<p style="text-align:center;margin-top:2rem;">缺少任务 ID，<a href="index.html">返回</a></p>';
+            throw new Error('no task_id');
+        }
+
+        const logBox = document.getElementById('log-box');
+        const progressFill = document.getElementById('progress-fill');
+        const progressText = document.getElementById('progress-text');
+        const currentStep = document.getElementById('current-step');
+        const errorMsg = document.getElementById('error-msg');
+
+        let lastLogCount = 0;
+
+        async function poll() {
+            try {
+                const res = await fetch(`${API_BASE}/api/ppt/status/${taskId}`);
+                const task = await res.json();
+
+                if (!res.ok) {
+                    errorMsg.textContent = task.error;
+                    errorMsg.style.display = 'block';
+                    return;
+                }
+
+                // 更新进度条
+                progressFill.style.width = task.progress + '%';
+                progressText.textContent = task.progress + '%';
+
+                // 更新日志
+                if (task.logs && task.logs.length > lastLogCount) {
+                    for (let i = lastLogCount; i < task.logs.length; i++) {
+                        const line = document.createElement('div');
+                        line.textContent = task.logs[i];
+                        logBox.appendChild(line);
+                    }
+                    logBox.scrollTop = logBox.scrollHeight;
+                    lastLogCount = task.logs.length;
+
+                    // 最后一条日志作为当前步骤
+                    const last = task.logs[task.logs.length - 1];
+                    currentStep.textContent = last.replace(/\[.*?\]\s*/, '');
+                }
+
+                // 根据状态处理
+                if (task.status === 'completed') {
+                    progressFill.style.width = '100%';
+                    progressText.textContent = '100% - 生成完成！';
+                    currentStep.textContent = 'PPT 生成完成，正在跳转...';
+                    setTimeout(() => {
+                        window.location.href = `result.html?task_id=${taskId}`;
+                    }, 1500);
+                    return;
+                }
+
+                if (task.status === 'failed') {
+                    errorMsg.textContent = '生成失败：' + (task.error || '未知错误');
+                    errorMsg.style.display = 'block';
+                    document.getElementById('back-link').style.display = 'inline';
+                    return;
+                }
+
+                // 继续轮询
+                setTimeout(poll, 1500);
+
+            } catch (err) {
+                errorMsg.textContent = '网络错误，请检查后端服务';
+                errorMsg.style.display = 'block';
+                setTimeout(poll, 3000);
+            }
+        }
+
+        poll();
+    </script>
+</body>
+</html>

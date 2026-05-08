@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 智能PPT生成工具</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="login-container">
+        <h1>登录</h1>
+        <form id="login-form">
+            <label for="email">邮箱：</label>
+            <input type="email" id="email" name="email" placeholder="请输入邮箱" required>
+
+            <label for="password">密码：</label>
+            <input type="password" id="password" name="password" placeholder="请输入密码" required>
+
+            <button type="submit">登录</button>
+        </form>
+
+        <p id="error-msg" class="error-msg" style="display:none;"></p>
+
+        <p style="text-align:center;margin-top:1rem;">
+            还没有账号？
+            <a href="register.html">去注册</a>
+        </p>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:5000';
+
+        document.getElementById('login-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errEl = document.getElementById('error-msg');
+            errEl.style.display = 'none';
+
+            try {
+                const res = await fetch(`${API_BASE}/api/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.textContent = data.error;
+                    errEl.style.display = 'block';
+                    return;
+                }
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('email', data.email);
+                window.location.href = 'index.html';
+            } catch (err) {
+                errEl.textContent = '网络错误，请检查后端服务是否启动';
+                errEl.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - 智能PPT生成工具</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="login-container">
+        <h1>注册</h1>
+        <form id="register-form">
+            <label for="email">邮箱：</label>
+            <input type="text" id="email" name="email" placeholder="请输入邮箱" required>
+
+            <label for="password">密码：</label>
+            <input type="password" id="password" name="password" placeholder="至少 6 位" required>
+
+            <button type="submit" id="submit-btn">注册</button>
+        </form>
+
+        <p id="error-msg" class="error-msg" style="display:none;"></p>
+
+        <p style="text-align:center;margin-top:1rem;">
+            已有账号？
+            <a href="login.html">去登录</a>
+        </p>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:5000';
+
+        document.getElementById('register-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const errEl = document.getElementById('error-msg');
+            const btn = document.getElementById('submit-btn');
+
+            errEl.style.display = 'none';
+
+            if (!email) {
+                errEl.textContent = '请输入邮箱';
+                errEl.style.display = 'block';
+                return;
+            }
+            if (password.length < 6) {
+                errEl.textContent = '密码至少 6 位';
+                errEl.style.display = 'block';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '注册中...';
+
+            try {
+                // 1. 注册
+                const res = await fetch(`${API_BASE}/api/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    errEl.textContent = data.error;
+                    errEl.style.display = 'block';
+                    btn.disabled = false;
+                    btn.textContent = '注册';
+                    return;
+                }
+
+                // 2. 注册成功 → 自动登录
+                const loginRes = await fetch(`${API_BASE}/api/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password }),
+                });
+                const loginData = await loginRes.json();
+                if (!loginRes.ok) {
+                    // 注册成功但登录失败，跳到登录页手动登录
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                // 3. 登录成功 → 存 token → 进首页
+                localStorage.setItem('token', loginData.token);
+                localStorage.setItem('email', loginData.email);
+                window.location.href = 'index.html';
+
+            } catch (err) {
+                errEl.textContent = '网络错误，请检查后端服务是否启动';
+                errEl.style.display = 'block';
+                btn.disabled = false;
+                btn.textContent = '注册';
+            }
+        });
+    </script>
+</body>
+</html>

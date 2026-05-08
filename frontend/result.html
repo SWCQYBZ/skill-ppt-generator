@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生成完成 - 智能PPT生成工具</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="result-container">
+        <h1>PPT 已生成！</h1>
+
+        <div style="font-size:48px;margin:1.5rem 0;">🎉</div>
+
+        <p style="color:#666;margin-bottom:2rem;">您的 PPT 已经准备就绪，点击下方按钮下载</p>
+
+        <a href="#" id="download-link" class="download-btn">下载 PPT</a>
+
+        <p style="margin-top:2rem;">
+            <a href="index.html" style="color:#0078d7;">再生成一份</a>
+            &nbsp;|&nbsp;
+            <a href="login.html" id="logout-link" style="color:#999;">退出登录</a>
+        </p>
+
+        <p id="error-msg" style="color:red;display:none;margin-top:1rem;"></p>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:5000';
+
+        const params = new URLSearchParams(window.location.search);
+        const taskId = params.get('task_id');
+        if (!taskId) {
+            document.body.innerHTML = '<p style="text-align:center;margin-top:2rem;">缺少任务 ID，<a href="index.html">返回</a></p>';
+            throw new Error('no task_id');
+        }
+
+        const downloadLink = document.getElementById('download-link');
+
+        // 验证任务状态 + 设置下载链接
+        async function checkTask() {
+            try {
+                const res = await fetch(`${API_BASE}/api/ppt/status/${taskId}`);
+                const task = await res.json();
+                if (task.status === 'completed') {
+                    downloadLink.href = `${API_BASE}/api/ppt/download/${taskId}`;
+                } else if (task.status === 'failed') {
+                    document.getElementById('error-msg').textContent = '生成失败：' + (task.error || '未知错误');
+                    document.getElementById('error-msg').style.display = 'block';
+                    downloadLink.style.opacity = '0.5';
+                    downloadLink.style.pointerEvents = 'none';
+                } else {
+                    // 还没完成？重定向回进度页
+                    window.location.href = `progress.html?task_id=${taskId}`;
+                }
+            } catch (err) {
+                document.getElementById('error-msg').textContent = '无法获取任务状态';
+                document.getElementById('error-msg').style.display = 'block';
+            }
+        }
+
+        checkTask();
+
+        // 退出
+        document.getElementById('logout-link').addEventListener('click', function(e) {
+            e.preventDefault();
+            localStorage.clear();
+        });
+    </script>
+</body>
+</html>
